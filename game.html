@@ -1,0 +1,216 @@
+<!DOCTYPE html>
+<html lang="en">
+
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Coin Hunter - Adventure</title>
+</head>
+<style>
+    body {
+        margin: 0;
+        overflow: hidden;
+        background: #1a1a2e;
+        font-family: 'Arial', sans-serif;
+    }
+
+    #game-container {
+        position: relative;
+        width: 100vw;
+        height: 100vh;
+        display: flex;
+        justify-content: center;
+        align-items: center;
+    }
+
+    canvas {
+        background: linear-gradient(to bottom, #240b36, #c31432);
+        border: 4px solid #fff;
+        box-shadow: 0 0 20px rgba(0, 0, 0, 0.5);
+    }
+
+    #ui {
+        position: absolute;
+        top: 20px;
+        left: 20px;
+        color: white;
+        z-index: 10;
+    }
+
+    .stat {
+        font-size: 24px;
+        font-weight: bold;
+        text-shadow: 2px 2px #000;
+    }
+
+    #overlay {
+        position: absolute;
+        text-align: center;
+        color: white;
+        background: rgba(0, 0, 0, 0.8);
+        padding: 40px;
+        border-radius: 15px;
+    }
+
+    button {
+        padding: 15px 30px;
+        font-size: 20px;
+        cursor: pointer;
+        background: #e94560;
+        color: white;
+        border: none;
+        border-radius: 5px;
+        transition: 0.3s;
+    }
+
+    button:hover {
+        background: #ff2e63;
+    }
+</style>
+
+<body>
+    <div id="game-container">
+        <div id="ui">
+            <div class="stat">Score: <span id="score">0</span></div>
+            <div class="stat">Level: <span id="level">1</span></div>
+        </div>
+        <canvas id="gameCanvas"></canvas>
+        <div id="overlay">
+            <h1 id="msg">Coin Hunter</h1>
+            <button onclick="startGame()">Start Journey</button>
+        </div>
+    </div>
+    <script>
+        const canvas = document.getElementById('gameCanvas');
+        const ctx = canvas.getContext('2d');
+        canvas.width = 800;
+        canvas.height = 400;
+
+        let score = 0;
+        let level = 1;
+        let gameActive = false;
+
+        // Player Object
+        const player = {
+            x: 50,
+            y: 300,
+            width: 40,
+            height: 40,
+            dy: 0,
+            jumpForce: 12,
+            gravity: 0.6,
+            grounded: false
+        };
+
+        // Game Elements
+        let obstacles = [];
+        let coins = [];
+
+        function startGame() {
+            score = 0;
+            level = 1;
+            obstacles = [];
+            coins = [];
+            gameActive = true;
+            document.getElementById('overlay').style.display = 'none';
+            animate();
+        }
+
+        function createObstacle() {
+            if (Math.random() < 0.02) {
+                obstacles.push({ x: canvas.width, y: 320, width: 30, height: 40, speed: 5 + level });
+            }
+        }
+
+        function createCoin() {
+            if (Math.random() < 0.03) {
+                coins.push({ x: canvas.width, y: Math.random() * 200 + 100, radius: 10 });
+            }
+        }
+
+        function animate() {
+            if (!gameActive) return;
+            ctx.clearRect(0, 0, canvas.width, canvas.height);
+
+            // Gravity & Movement
+            player.dy += player.gravity;
+            player.y += player.dy;
+
+            if (player.y + player.height > 350) {
+                player.y = 350 - player.height;
+                player.dy = 0;
+                player.grounded = true;
+            }
+
+            // Draw Player
+            ctx.fillStyle = "#00d2ff";
+            ctx.fillRect(player.x, player.y, player.width, player.height);
+
+            // Handle Obstacles (Masle-Masile)
+            obstacles.forEach((obs, index) => {
+                obs.x -= obs.speed;
+                ctx.fillStyle = "#ff4d4d";
+                ctx.fillRect(obs.x, obs.y, obs.width, obs.height);
+
+                // Collision Check
+                if (player.x < obs.x + obs.width && player.x + player.width > obs.x &&
+                    player.y < obs.y + obs.height && player.y + player.height > obs.y) {
+                    gameOver();
+                }
+            });
+
+            // Handle Coins
+            coins.forEach((coin, index) => {
+                coin.x -= 5;
+                ctx.fillStyle = "#ffd700";
+                ctx.beginPath();
+                ctx.arc(coin.x, coin.y, coin.radius, 0, Math.PI * 2);
+                ctx.fill();
+
+                if (player.x < coin.x + 10 && player.x + player.width > coin.x - 10 &&
+                    player.y < coin.y + 10 && player.y + player.height > coin.y - 10) {
+                    coins.splice(index, 1);
+                    score += 10;
+                    document.getElementById('score').innerText = score;
+                    if (score % 100 === 0) levelUp();
+                }
+            });
+
+            createObstacle();
+            createCoin();
+            requestAnimationFrame(animate);
+        }
+
+        function levelUp() {
+            level++;
+            document.getElementById('level').innerText = level;
+        }
+
+        function gameOver() {
+            gameActive = false;
+            document.getElementById('overlay').style.display = 'block';
+            document.getElementById('msg').innerText = "Game Over! Score: " + score;
+            saveScore(score); // Database function call
+        }
+
+        // Input Control
+        window.addEventListener('keydown', (e) => {
+            if (e.code === 'Space' && player.grounded) {
+                player.dy = -player.jumpForce;
+                player.grounded = false;
+            }
+        });
+
+
+
+        function saveScore(newScore) {
+            let highScore = localStorage.getItem('highScore') || 0;
+            if (newScore > highScore) {
+                localStorage.setItem('highScore', newScore);
+                alert("New High Score Saved!");
+            }
+        }
+    </script>
+</body>
+
+</html>
